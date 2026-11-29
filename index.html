@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ADVENTURE IN TOWN（FM-7）再現</title>
+<style>
+  :root{ --panel:#0a0a18; --line:#e8e8f0; }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; padding:0; background:#05050c; color:#e8e8f0;
+    font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif; }
+  #wrap{ max-width:640px; margin:0 auto; padding:8px 8px 20px; }
+  #status{ display:flex; gap:6px; flex-wrap:wrap; border:2px solid var(--line);
+    padding:6px 10px; font-size:15px; letter-spacing:.05em; background:var(--panel); }
+  #status b{ color:#ffe14d; font-weight:600; }
+  #status .lab{ color:#9fd8ff; }
+  #battleInfo{ display:none; border:2px solid #ff5a5a; border-top:none; padding:6px 10px;
+    font-size:15px; background:#180a0a; }
+  #battleInfo b{ color:#ffb3b3; }
+  #fieldBox{ border:2px solid var(--line); border-top:none; line-height:0; background:#000; }
+  canvas{ width:100%; height:auto; image-rendering:pixelated; display:block; }
+  #msg{ border:2px solid var(--line); border-top:none; min-height:118px; padding:10px 12px;
+    font-size:17px; line-height:1.55; background:var(--panel); white-space:pre-wrap;
+    word-break:break-all; cursor:pointer; }
+  #msg .more{ color:#ffe14d; }
+  .menuItem{ padding:2px 6px; cursor:pointer; }
+  .menuItem.sel{ background:#2a2a55; }
+  .menuItem .cur{ color:#ffe14d; visibility:hidden; }
+  .menuItem.sel .cur{ visibility:visible; }
+  .menuPrice{ float:right; color:#9fd8ff; }
+  #controls{ display:flex; justify-content:space-between; align-items:flex-start; margin-top:12px; gap:8px; }
+  #dpad{ display:grid; grid-template-columns:repeat(3,58px); grid-template-rows:repeat(3,58px); gap:4px; }
+  #dpad button, #actBtn, .subBtn{
+    background:#1c1c38; color:#e8e8f0; border:2px solid #55557a; border-radius:10px;
+    font-size:20px; touch-action:none; user-select:none; -webkit-user-select:none; }
+  #dpad button:active, #actBtn:active, .subBtn:active{ background:#3a3a6e; }
+  #dpad .empty{ visibility:hidden; }
+  #rightBtns{ display:flex; flex-direction:column; gap:8px; align-items:stretch; }
+  #actBtn{ width:104px; height:80px; font-size:17px; }
+  .subBtn{ padding:8px 10px; font-size:13px; }
+  #lotto{ display:none; justify-content:center; gap:14px; margin-top:10px; }
+  #lotto .dig{ width:64px; height:80px; border:2px solid var(--line); background:#000;
+    color:#ffe14d; font-size:52px; text-align:center; line-height:80px; cursor:pointer; }
+  .overlay{ position:fixed; inset:0; background:#05050c; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; z-index:10; padding:20px; text-align:center; }
+  .overlay h1{ font-size:34px; letter-spacing:.12em; color:#fff; margin:0 0 6px;
+    text-shadow:3px 3px 0 #2255ff; line-height:1.3; }
+  .overlay .sub{ color:#9fd8ff; margin-bottom:26px; font-size:14px; line-height:1.7; }
+  .overlay button{ background:#1c1c38; color:#fff; border:2px solid #8888bb; border-radius:10px;
+    font-size:19px; padding:12px 34px; margin:6px; min-width:230px; }
+  .overlay button:active{ background:#3a3a6e; }
+  .overlay button:disabled{ opacity:.35; }
+  #endingOv{ display:none; }
+  .note{ font-size:11px; color:#8888aa; margin-top:14px; line-height:1.6; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="status"></div>
+  <div id="battleInfo"></div>
+  <div id="fieldBox"><canvas id="field" width="630" height="252"></canvas></div>
+  <div id="msg"></div>
+  <div id="lotto"><div class="dig" data-i="0">0</div><div class="dig" data-i="1">0</div><div class="dig" data-i="2">0</div></div>
+  <div id="controls">
+    <div id="dpad">
+      <button class="empty"></button><button id="btnU">8</button><button class="empty"></button>
+      <button id="btnL">4</button><button class="empty"></button><button id="btnR">6</button>
+      <button class="empty"></button><button id="btnD">2</button><button class="empty"></button>
+    </div>
+    <div id="rightBtns">
+      <button id="actBtn">SPACE<br><span style="font-size:12px">けってい</span></button>
+      <button class="subBtn" id="seBtn">SE: ON</button>
+      <button class="subBtn" id="bugBtn">バグ修正: OFF</button>
+      <button class="subBtn" id="titleBtn">タイトルへ</button>
+    </div>
+  </div>
+  <div class="note">原作：清水夏樹「ADVENTURE IN TOWN」マイコンBASICマガジン1989年7月号（FM-7/77シリーズ用）／ 移動は 2・4・6・8（長押しで連続移動）、決定は SPACE（キーボード可）／ メニューの「ヤメル」、長い文の 2 での読み飛ばし、装備表示は操作しやすくするための追加です。「バグ修正」をONにすると、原作の上書きバグで使えなかった電話が使えるようになります（既定OFF＝原作どおり）</div>
+</div>
+
+<div class="overlay" id="titleOv">
+  <h1>ADVENTURER<br>IN TOWN</h1>
+  <div class="sub">ONE MOMENT, PREASE.<br>きれいなキャラクターのRPG（FM-7 再現）</div>
+  <button id="newBtn">はじめから</button>
+  <button id="contBtn">つづきから</button>
+  <div class="sub" style="margin-top:22px">幼なじみの御嬢様が、豪邸にさらわれた！<br>町内会長・南野さんの祝福を受けるため、御嬢様を助けだそう。</div>
+</div>
+
+<div class="overlay" id="endingOv">
+  <h1 style="color:#ffe14d; text-shadow:3px 3px 0 #aa3300">HAPPY END</h1>
+  <div class="sub">御嬢様を助けだした！<br>おつかれさまでした。</div>
+  <button id="endTitleBtn">タイトルへ</button>
+</div>
+
+<script>
+"use strict";
+/* ============ 原作データ（リストから転記・復号） ============ */
+/* マップ 35×28。値：6=木(壁) 7=道 8=草 4x/5x=話せる建物（下2桁が話番号） 508=原作が上書きする宿 */
+const MAP0=[
+[6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6],
+[6,6,6,6,6,6,7,7,7,51,7,7,7,8,8,8,8,8,6,6,6,7,7,6,6,6,6,6,6,6,6,6,7,52,6],
+[6,53,7,6,6,7,7,7,7,7,7,7,8,8,8,8,8,7,7,6,7,7,7,7,7,7,7,6,8,6,6,7,7,7,6],
+[6,6,7,6,7,44,7,7,8,7,7,8,8,8,8,8,7,45,7,6,7,7,7,7,7,7,7,7,7,7,7,7,7,7,6],
+[6,6,7,7,7,7,6,6,8,7,7,8,8,8,7,7,7,7,6,6,7,7,7,7,7,7,7,6,6,6,6,6,7,7,6],
+[6,6,6,6,7,6,6,6,8,7,7,8,8,8,8,8,8,8,6,8,6,7,7,6,6,6,6,6,8,8,8,6,6,6,6],
+[6,7,7,7,7,8,8,8,7,7,8,8,6,6,8,8,8,8,8,8,8,8,6,6,8,8,6,6,8,6,8,6,6,6,6],
+[6,7,7,7,7,7,7,7,8,8,8,8,6,8,8,8,6,8,6,8,6,8,8,8,8,8,8,6,8,6,8,8,6,2,6],
+[6,7,7,7,7,56,7,7,8,6,6,8,6,8,8,8,8,8,8,8,8,8,6,6,6,6,6,6,8,8,6,6,8,6,6],
+[6,7,7,7,7,7,7,8,6,6,8,6,6,8,8,8,8,6,8,6,8,8,6,6,6,6,8,8,8,8,8,8,8,8,6],
+[6,7,7,7,7,7,7,8,8,8,8,6,8,8,8,8,8,8,8,8,6,8,8,57,8,6,8,8,6,9,6,6,8,6,6],
+[6,6,7,7,7,7,8,8,8,6,6,6,8,8,8,8,8,6,8,6,6,8,6,8,6,6,6,6,8,8,8,8,8,8,6],
+[6,6,6,48,7,7,6,6,6,6,8,8,8,8,8,8,6,8,6,8,6,8,8,8,6,6,6,8,8,6,6,6,6,8,6],
+[6,49,6,7,7,410,7,7,7,8,8,8,8,8,6,6,6,8,8,8,8,8,8,8,6,8,8,8,6,8,6,8,6,8,6],
+[6,8,8,6,7,6,7,6,6,8,8,8,8,8,8,8,8,6,6,6,8,8,8,6,6,8,6,8,6,8,8,8,8,8,6],
+[6,6,8,411,6,6,7,412,6,6,8,8,8,6,6,6,8,6,6,6,8,8,8,8,8,413,6,8,8,6,6,6,8,8,6],
+[6,6,7,7,6,6,7,6,6,8,8,8,8,6,6,6,7,6,6,6,6,6,8,8,8,6,6,6,8,8,8,514,6,8,6],
+[6,515,6,7,7,7,7,6,8,8,8,8,6,6,8,6,7,7,7,516,6,8,8,8,6,6,6,6,6,6,6,6,8,8,6],
+[6,8,8,6,6,6,6,8,8,8,6,6,6,8,8,6,6,7,7,7,6,6,6,6,6,8,6,8,8,8,8,6,8,6,6],
+[6,8,8,8,8,8,8,8,8,8,8,6,8,8,6,8,6,6,6,6,6,8,8,6,6,8,6,8,6,8,8,6,8,8,6],
+[6,6,8,7,8,8,8,8,8,8,8,8,8,6,8,6,6,8,6,8,6,6,8,8,6,8,6,8,6,8,6,8,6,8,6],
+[6,6,8,7,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,6,6,8,8,8,8,8,6,8,8,8,6],
+[6,6,6,7,8,8,8,8,8,6,8,8,6,8,8,8,8,8,8,8,8,8,8,8,6,508,6,6,6,8,6,8,6,8,6],
+[6,6,6,7,8,8,8,8,8,6,6,8,6,8,8,8,8,8,8,8,8,8,8,8,8,8,6,8,8,8,6,6,6,8,6],
+[6,6,7,518,7,7,8,8,6,8,6,6,6,6,8,8,8,8,8,419,6,8,8,8,6,8,8,8,6,6,6,8,8,8,6],
+[6,6,6,7,7,8,8,8,8,6,8,8,6,8,6,8,6,8,6,6,6,6,6,8,8,8,6,8,8,8,6,8,6,8,6],
+[6,6,6,6,6,6,6,8,8,8,8,8,8,8,6,6,6,6,6,6,6,6,6,6,6,6,6,8,6,8,8,8,8,8,6],
+[6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6]];
+/* 会話メッセージ M$(1..30)：原作DATAを復号（各文字コード-1） */
+const MSG=[null,
+"ワタシハ、シンブンキシャダガ、タイセツナモノヲナクシテシマッタ。",
+"アッ、コンニチワ。ネガイゴトデス。BASICMAGAZINE、ヨロシクッ。",
+"アッ、コンニチワッ。ワタシガ、ミナミノデス。ジツハ、ウチノムスメガサラワレタ!デスヨ。ソコデ、アナタニゼヒタスケテイタダキタイ。ソノアカツキニハ、ウッシッシッ。ココニ、ブキ・ボウグイッシキアルノデ、キレヲツカッテ、ナントカヤッテクダサイ。",
+"ラッシィ、ブキヤデス。",
+"アラ、ユウシャサン。インスタントタカラクジ、ヤルカイ?1カイ500エンダヨ。オナジカズガ2ツデレバ、アタリダヨ。",
+"アラ、ミナミノサン!トコノヒトカイ。エッレオジョウサン!ナラヒガシニイッタヨ。",
+"アッモウスグナツャスミデスネー。",
+"コンニチハ、ヤドヤデス。イッパク100エンデス。",
+"モウカリマッカ?レコナイダ、カメラヒロッタ!500エンデ、カウカイ?",
+"ウヲイリャー。ワレラガ、パソコンランド。キョウノメダマショウヒン!FM-77AV40EX、ダヨ。ナント、タッタ3000エンダヨ。",
+"ニッキョッ.ニッキハイラ!カネー。ショウネ!タイノニッキジヤナクテ、カクニッキダヨー。1ブ300ヌワダヨ。",
+"アノーボク、ハナソコンャッテミタイ!ダケドサァオニイチャ!カッテヒテクレルレタノ!ダヨ。",
+"ジツハアタシスットニッキイテル!ダケドネ、ソノニッキガドッカイッチャッタノアナタ、ニッキクレルレ",
+"ノリダーッキーックンキックン)",
+"NANNO",
+"カイインショウ、カイインショウ。コウキュウブキショップダヨ。",
+"NTT.KDD.NHK.NTV.ABC.デ!ワ.デ!ワガツカエルヨ。",
+"ナ!カヨウカイレウナ!ニモスルコトハ、ナイデスヨ。アタリタカラクジガ、アレバベツダケド。",
+"アリガトウ.アリガトウ.オレイシ、カイイ!ショウアゲマショウ。",
+"オオアタリー.ア!タゥ!ガイイネエ、ヒキカエバショハ..........アレ、ワスレチャッタナー。",
+"ウヲワーッ!!アタッテルジャン!オメデトウ!ケイヒンハ、ナゾノ「フロッピーディスク」ダヨ。",
+"アラ、シンブンキシャノシラトリサンノ、ショウカイネ。ヨシ、キングサーベルアゲルワ?",
+"カイイ!ショウナイジヤナイノ.ダメネッ。",
+"コンゴコンヒイキシ。",
+"ホレ、ガ!バレガ!バレ。",
+"アッドウモアリガトー。ハイ.オレイニワ!ハナター!ダケドデョスフナレイアゲルワ。コレタカカッタノヨー",
+"アリガトデスー。",
+"マイドッ!!ナ!ノノテレカアゲチャオウ。",
+"アルジャ!.サッソクセットシテト。スイッチON!!フロッヒナーガチャ!!ウイー!...ファファファ.ムスメヲカエシテホシカッタラ.オレトタタカウコトダナ。",
+"ソノトキ.チョウナイカイョウサ!ガ.コウイッタ「コレカラモ.フタリ.ヨイオトモダョデ.イテクダサイ。"];
+/* 武器・防具 P$(1..6) と価格。そうび効果は原作どおり 武器:10/5/3、防具:10/5/3 */
+const GEAR=[null,
+{name:"キングサーベル",price:9999,pow:10,weapon:true},
+{name:"クイックソード",price:800,pow:5,weapon:true},
+{name:"ナイフ",price:10,pow:3,weapon:true},
+{name:"ユウシャノヨロイ",price:2000,pow:10,weapon:false},
+{name:"フランネルアーマー",price:1000,pow:5,weapon:false},
+{name:"ヘビーアーマー",price:500,pow:3,weapon:false}];
+/* アイテム Q$(1..8) */
+const ITEMNAME=[null,"カメラ","カイインショウ","アタリタカラクジ","フロッピーディスク","ニッキ","ディスプレイ","テレホンカード","パソコン"];
+/* 敵 TNAME,THIT,TSTR,TARM,EX2（原作DATA 1820-1830） */
+const ENEMY=[null,
+["モアイ",13,12,6,4],["ナベ",17,19,15,5],["スプーン",20,21,28,6],
+["スライム",23,34,42,7],["アクニン",28,40,45,8],["ボス",27,56,58,0]];
+const HITMAX=[0,13,14,15,16,18,20,24,25,28,30];       /* HIT(1..10) */
+const STRG=[0,0,2,8,5,6,7,4,3,3,2];                     /* STR増加分 LV2..10 */
+const ARMG=[0,0,6,7,3,6,5,9,4,1,1];                     /* ARM増加分 LV2..10 */
+const EX1={2:10,3:20,4:35,5:50,6:70,7:90,8:140,9:200,10:300,11:32767};
+/* 道(E)・草(F)パターン：原作CHARACTER DATAの16進データをそのまま収録し、実行時に復号 */
+const HEXE=["7FCF","7F9D","D52A","2A5F","7CFF","79C0","8000","80CF","7F9F","7D2A","2A55","DCFF","79FF","4000","8000","7F9F","7F3D","D655","D4AA","29AA","337F","67FF","4F00","8000","8000"];
+const HEXF=["2AAA","2AA9","D155","D15A","2AA2","2A95","D555","D5AA","2AAA","2955","D155","DA8A","2AA8","1555","D555","2AA2","2AA9","D555","D55A","AAA8","2895","D155","D5AA","2AAA","2800"];
+/* 主人公・家・店・木の絵：原作の絵データは形式を復号できなかったため、同寸(30×12)・同色数で描き起こした代替絵。
+   原作16進データは作業フォルダの sprites_hex.json に保全してある。 */
+const SPR_PIX={
+HERO:["..............................",".........YYYYYYYYYY...........","........YYYYYYYYYYYY..........","........YYWWWWWWWWYY..........","........YWWBWWWWBWWY..........","........YWWWWWWWWWWY..........",".........WWWWWWWWWW...........","........BBBBBBBBBB......WW....",".......BBBBBBBBBBBB....W..W...",".......BBBBBBBBBBBB...W.......","........BBB..BBB.....W........",".......RRR....RRR....W........"],
+HOUSE:["..............................",".............RR...............","............RRRR..............","...........RRRRRR.............","..........RRRRRRRR............",".........RRRRRRRRRR...........","........WWWWWWWWWWWW..........","........WWCCWWWWDDWW..........","........WWCCWWWWDDWW..........","........WWWWWWWWDDWW..........","........WWWWWWWWDDWW..........","........WWWWWWWWWWWW.........."],
+SHOP:["..............................","......WWWWWWWWWWWWWWWW........","......WRRRRRRRRRRRRRRW........","......WWWWWWWWWWWWWWWW........",".....RRRRRRRRRRRRRRRRRR.......",".....RWRWRWRWRWRWRWRWRW.......","......WWWWWWWWWWWWWWWW........","......WWCCWWWWWWDDDWWW........","......WWCCWWWWWWDDDWWW........","......WWWWWWWWWWDDDWWW........","......WWWWWWWWWWDDDWWW........","......WWWWWWWWWWWWWWWW........"],
+TREE:["..............................","...........GGGGGG.............",".........GGGGGGGGGG...........","........GGGYGGGGYGGG..........","........GGGGGGGGGGGG..........",".........GGYGGGGGGG...........","..........GGGGGGGG............",".............RR...............",".............RR...............",".............RR...............","............RRR...............",".............................."]};
+</script>
+<script>
+"use strict";
+/* ============ 描画まわり ============ */
+const PAL=["#000000","#0000ff","#ff0000","#ff00ff","#00ff00","#00ffff","#ffff00","#ffffff"];
+const CH2C={".":0,"B":1,"R":2,"M":3,"G":4,"C":5,"Y":6,"W":7,"D":1};
+const cv=document.getElementById("field"), ctx=cv.getContext("2d");
+function hexBits(hexArr){
+  const out=[];
+  for(const h of hexArr){ const n=parseInt(h,16); for(let i=15;i>=0;i--) out.push((n>>i)&1); }
+  return out;
+}
+function makeSprite(rows){
+  const c=document.createElement("canvas"); c.width=30; c.height=12;
+  const g=c.getContext("2d");
+  rows.forEach((row,y)=>{ [...row].forEach((ch,x)=>{ g.fillStyle=PAL[CH2C[ch]]; g.fillRect(x,y,1,1); }); });
+  return c;
+}
+function makePattern(hexArr,color){
+  const b=hexBits(hexArr);
+  const c=document.createElement("canvas"); c.width=30; c.height=12;
+  const g=c.getContext("2d");
+  g.fillStyle="#000"; g.fillRect(0,0,30,12);
+  g.fillStyle=PAL[color];
+  for(let y=0;y<12;y++) for(let x=0;x<30;x++) if(b[y*32+x]) g.fillRect(x,y,1,1);
+  return c;
+}
+const SPR={};
+function initSprites(){
+  SPR.HERO=makeSprite(SPR_PIX.HERO); SPR.HOUSE=makeSprite(SPR_PIX.HOUSE);
+  SPR.SHOP=makeSprite(SPR_PIX.SHOP); SPR.TREE=makeSprite(SPR_PIX.TREE);
+  SPR.ROAD=makePattern(HEXE,7); SPR.GRASS=makePattern(HEXF,4);
+}
+function tileSprite(v){
+  if(v>=10){ const d=String(v).charAt(0); return d==="4"?SPR.SHOP:SPR.HOUSE; }
+  switch(v){ case 4:return SPR.SHOP; case 5:return SPR.HOUSE; case 6:return SPR.TREE;
+    case 7:return SPR.ROAD; case 8:return SPR.GRASS;
+    case 2: case 9: return SPR.GRASS;   /* 描画の手直し：原作で真っ黒だった歩けるマスを周りに合わせて草で描く（歩ける性質は原作どおり） */
+    default:return null; }
+}
+/* ============ 状態 ============ */
+let S=null;
+function newState(){
+  return { map:MAP0.map(r=>r.slice()), x:3,y:3,mx:1,my:1,
+    lv:1,hp:13,str:10,arm:8, g:0,ex:0,
+    q:[0,0,0,0,0,0,0,0,0], pp:[0,0,0,0,0,0,0,0],
+    keng:0,bohg:0, tl:0, wa:0, wal:15 };
+}
+const SAVE_KEY="ait_save_v1";
+function save(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }catch(e){} }
+function loadSave(){ try{ const s=localStorage.getItem(SAVE_KEY); return s?JSON.parse(s):null; }catch(e){ return null; } }
+function clearSave(){ try{ localStorage.removeItem(SAVE_KEY); }catch(e){} }
+/* ============ SE（原作はBEEP音のみ） ============ */
+let AC=null, seOn = (function(){ try{ return localStorage.getItem("ait_se")!=="0"; }catch(e){ return true; } })();
+function beep(n,interval){
+  if(!seOn) return;
+  try{
+    if(!AC) AC=new (window.AudioContext||window.webkitAudioContext)();
+    if(AC.state==="suspended") AC.resume();
+    let t=AC.currentTime;
+    for(let i=0;i<(n||1);i++){
+      const o=AC.createOscillator(), g=AC.createGain();
+      o.type="square"; o.frequency.value=1046;
+      g.gain.setValueAtTime(0.06,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.07);
+      o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t+0.08);
+      t += (interval||0.12);
+    }
+  }catch(e){}
+}
+/* ============ 画面表示 ============ */
+const statusEl=document.getElementById("status");
+const msgEl=document.getElementById("msg");
+const battleEl=document.getElementById("battleInfo");
+function isEquipped(i){
+  const g=GEAR[i];
+  return S.pp[i]===1 && (g.weapon ? S.keng===g.pow : S.bohg===g.pow) && g.pow>0;
+}
+function equippedName(weapon){   /* 装備表示は使いやすさ追加（原作には表示なし） */
+  for(let i=1;i<=6;i++) if(GEAR[i].weapon===weapon && isEquipped(i)) return GEAR[i].name;
+  return "なし";
+}
+function drawStatus(){
+  statusEl.innerHTML =
+    '<span><span class="lab">LEVEL</span> <b>'+S.lv+'</b></span>'+
+    '<span><span class="lab">HIT</span> <b>'+S.hp+'</b></span>'+
+    '<span><span class="lab">STR</span> <b>'+S.str+'</b></span>'+
+    '<span><span class="lab">ARM</span> <b>'+S.arm+'</b></span>'+
+    '<span><span class="lab">GOLD</span> <b>'+S.g+'</b></span>'+
+    '<span><span class="lab">ブキ</span> <b>'+equippedName(true)+'</b></span>'+
+    '<span><span class="lab">ボウグ</span> <b>'+equippedName(false)+'</b></span>';
+}
+function drawField(){
+  ctx.fillStyle="#000"; ctx.fillRect(0,0,630,252);
+  for(let ly=0;ly<7;ly++) for(let lx=0;lx<7;lx++){
+    const gx=S.mx*7-7+lx+1, gy=S.my*7-7+ly+1;   /* 画面左上のマップ座標(1始まり) */
+    const v=S.map[gy-1][gx-1];
+    const spr=tileSprite(v);
+    if(spr) ctx.drawImage(spr, lx*90, ly*36, 90, 36);
+  }
+  const hx=S.x-(S.mx*7-7)-1, hy=S.y-(S.my*7-7)-1;
+  ctx.drawImage(SPR.HERO, hx*90, hy*36, 90, 36);
+}
+function refresh(){ drawStatus(); drawField(); }
+/* ============ 入力の約束ごと（メッセージ送り・メニュー） ============ */
+let inputMode="title";   /* title / field / msg / menu / lotto / battle / ending */
+let msgResolve=null, menuResolve=null, lottoResolve=null;
+function waitAct(){
+  return new Promise(res=>{ msgResolve=res; });
+}
+let skipMsg=false;   /* 使いやすさ追加：原作にはない「文の読み飛ばし」用 */
+function showText(text){
+  /* 原作は25文字×スクロール表示。ここでは約72文字でページ送りにする */
+  skipMsg=false;
+  const pages=[];
+  let t=text;
+  while(t.length>72){ pages.push(t.slice(0,72)); t=t.slice(72); }
+  pages.push(t);
+  return (async()=>{
+    for(let i=0;i<pages.length;i++){
+      msgEl.textContent=pages[i];
+      if(i<pages.length-1){
+        msgEl.innerHTML=pages[i]+'\n<span class="more">▼ SPACE（2で読み飛ばし）</span>';
+        inputMode="msg";
+        await waitAct();
+        if(skipMsg){ skipMsg=false; break; }
+      }
+    }
+    inputMode="field";
+  })();
+}
+function showMenu(items, prices){
+  return new Promise(res=>{
+    let cur=0;
+    menuResolve={res,items,prices,get cur(){return cur;}, set cur(v){cur=v;}, render};
+    function render(){
+      msgEl.innerHTML="";
+      items.forEach((it,i)=>{
+        const d=document.createElement("div");
+        d.className="menuItem"+(i===cur?" sel":"");
+        d.innerHTML='<span class="cur">></span> '+it+
+          (prices? '<span class="menuPrice">'+prices[i]+'</span>':"");
+        d.addEventListener("click",()=>{ cur=i; render(); decideMenu(); });
+        msgEl.appendChild(d);
+      });
+    }
+    inputMode="menu";
+    render();
+  });
+}
+function decideMenu(){
+  if(!menuResolve) return;
+  const m=menuResolve; menuResolve=null; inputMode="field";
+  m.res(m.cur+1);   /* 原作の B は1始まり */
+}
+function actPressed(){
+  if(inputMode==="msg" && msgResolve){ const r=msgResolve; msgResolve=null; r(); }
+  else if(inputMode==="menu"){ decideMenu(); }
+  else if(inputMode==="field"){ fieldMenu(); }
+}
+function moveCursor(d){
+  if(inputMode!=="menu"||!menuResolve) return;
+  const n=menuResolve.items.length;
+  menuResolve.cur=(menuResolve.cur+d+n)%n;
+  beep(1,0.05);
+  menuResolve.render();
+}
+/* ============ 共通サブルーチン（原作の番号つき処理に対応） ============ */
+async function pay(ok){           /* 640: 支払い。払えたら true、足りなければ文句を言って会話終了 */
+  if(S.g>=ok){
+    await showText("マイド アリガトウゴザイマス。");
+    S.g-=ok; drawStatus(); save();
+    return true;
+  }
+  await showText("オカネガ タリナイジャナイデスカ。マッタクモォ。");
+  return false;
+}
+async function askYesNo(){        /* 660: Yes/No。Yes=true。No のときは残念文句まで出す */
+  const b=await showMenu(["Yes","No"]);
+  if(b===1) return true;
+  await showText("ソウデスカ..ソリャザンネンデスネェ。");
+  return false;
+}
+/* ============ 宝くじ（490-530） ============ */
+function lottery(){
+  return new Promise(res=>{
+    inputMode="lotto";
+    document.getElementById("lotto").style.display="flex";
+    const digEls=[...document.querySelectorAll("#lotto .dig")];
+    const vals=[0,0,0]; let stopped=0;
+    digEls.forEach(e=>e.textContent="0");
+    const timer=setInterval(()=>{ for(let i=stopped;i<3;i++){ vals[i]=(vals[i]+1)%10; digEls[i].textContent=vals[i]; } },60);
+    function stopOne(i){
+      if(inputMode!=="lotto") return;
+      if(i!==stopped) return;
+      stopped++; beep(1,0.05);
+      if(stopped>=3){
+        clearInterval(timer);
+        document.getElementById("lotto").style.display="none";
+        inputMode="field";
+        res(vals);
+      }
+    }
+    digEls.forEach(e=>{ e.onclick=()=>stopOne(Number(e.dataset.i)); });
+    lottoResolve=()=>stopOne(stopped);
+  });
+}
+/* ============ 会話（310-480） ============ */
+function talkIndex(v){ const s=String(v); return parseInt(s.substring(1),10)||0; }
+async function talk(tx,ty){
+  const v=S.map[ty-1][tx-1];
+  let A=talkIndex(v);
+  if(A===18 && S.q[3]===1){ A=21; S.q[4]=1; }                 /* 330 */
+  else if(A===1 && S.q[1]===1){ S.q[2]=1; A=19; }             /* 330 */
+  if(A===12 && S.q[4]===1 && S.q[6]===1 && S.q[8]===1){       /* 340: ボス戦へ */
+    await showText(MSG[29]);
+    const won=await battle(6,true);
+    if(won) await ending();
+    return;
+  }
+  await showText(MSG[A]||"");                                  /* 350 */
+  if(A===5){                                                   /* 宝くじ */
+    if(await askYesNo()){
+      if(await pay(500)){
+        const d=await lottery();
+        if(d[0]===d[1]||d[1]===d[2]||d[0]===d[2]){
+          await showText(MSG[20]); S.q[3]=1;
+        } else {
+          await showText("ハズレ マタキテネ。");
+        }
+      }
+    }
+    finishTalk(tx,ty,A); return;
+  }
+  if(A===21) A=25;                                             /* 360 */
+  else if(A===4){                                              /* 武器・防具屋（「ヤメル」は使いやすさ追加：原作は買うまで出られない） */
+    const b=await showMenu(GEAR.slice(1).map(g=>g.name).concat(["ヤメル"]), GEAR.slice(1).map(g=>g.price).concat([""]));
+    if(b<=6){
+      const z=b;
+      if(await pay(GEAR[z].price)){ S.pp[z]=1; save(); }
+    }
+    finishTalk(tx,ty,A); return;
+  }
+  if(A===3){ S.g+=50; drawStatus(); A=18; finishTalk(tx,ty,A); return; }  /* 370 南野さん */
+  if(A===19) A=24;                                             /* 370 */
+  if(A===8){                                                   /* 宿屋：回復 */
+    if(await askYesNo()){
+      if(await pay(100)){
+        beep(3,0.15);
+        S.hp=HITMAX[S.lv]; drawStatus();
+        await showText(MSG[24]);
+      }
+    }
+    finishTalk(tx,ty,A); return;
+  }
+  if(A===9){                                                   /* カメラを買う（買えたときだけ A=24 になる：原作390-400） */
+    let bought=false;
+    if(await askYesNo()){
+      if(await pay(500)){ S.q[1]=1; bought=true; }
+    }
+    if(bought) A=24;
+    finishTalk(tx,ty,A); return;
+  }
+  if(A===16){                                                  /* 高級武器ショップ（会員証があるときだけ A=24） */
+    if(S.q[2]===1){
+      await showText(MSG[22]); S.pp[1]=1; save();
+      A=24;
+    } else {
+      await showText(MSG[23]);
+    }
+    finishTalk(tx,ty,A); return;
+  }
+  if(A===10){                                                  /* パソコンランド */
+    if(await askYesNo()){
+      if(await pay(3000)){
+        S.q[8]=1;
+        await showText(MSG[28]);
+        S.q[7]=1; S.tl=49; save();
+      }
+    }
+    finishTalk(tx,ty,A); return;
+  }
+  if(A===11){                                                  /* 日記を買う */
+    if(await askYesNo()){
+      if(await pay(300)){ S.q[5]=1; save(); }
+    }
+    finishTalk(tx,ty,A); return;
+  }
+  if(A===13){                                                  /* 日記とディスプレイを交換 */
+    if(await askYesNo()){
+      if(S.q[5]===1){
+        S.q[5]=0; S.q[6]=1;
+        await showText(MSG[26]);
+        A=27;
+      }
+    }
+    finishTalk(tx,ty,A); return;
+  }
+  if(A===17 && S.q[7]===1){                                    /* テレホンカード（原作では到達不能タイルだが処理は原作どおり） */
+    let d="モシモシ.. ";
+    const chars="アイウエオカキクケコサシスセソタチツテトナニヌネノ0123456789!?";
+    for(let i=0;i<20;i++) d+=chars[Math.floor(Math.random()*chars.length)];
+    await showText("「"+d+"」");
+    S.tl-=1;
+    await showText("ピー カードヲ オトリクダサイ。アト"+(S.tl+1)+" カイ ツカエマス。");
+    finishTalk(tx,ty,A); return;
+  }
+  finishTalk(tx,ty,A);
+}
+function finishTalk(tx,ty,A){                                  /* 480 */
+  S.map[ty-1][tx-1]=500+A;
+  save(); drawField();
+}
+/* ============ フィールドのメニュー（680-770） ============ */
+let menuBusy=false;
+async function fieldMenu(){
+  if(menuBusy||inputMode!=="field") return;
+  menuBusy=true;
+  let again=true;
+  while(again){
+    again=false;
+    const b=await showMenu(["アイテム","ブキ・ボウグ","ヤメル"]);   /* 「ヤメル／モドル」は使いやすさ追加 */
+    if(b===1){
+      const owned=[];
+      for(let i=1;i<=8;i++) if(S.q[i]===1) owned.push(ITEMNAME[i]);
+      if(owned.length===0){ await showText("アイテムガ.....ナイ。"); }
+      else {
+        const sel=await showMenu(owned.concat(["モドル"]));
+        if(sel>owned.length) again=true;
+      }
+    } else if(b===2){
+      const ownedIdx=[];
+      for(let i=1;i<=6;i++) if(S.pp[i]===1) ownedIdx.push(i);
+      if(ownedIdx.length===0){ await showText("ブキ・ボウグガ.....ナイ。"); }
+      else {
+        const sel=await showMenu(ownedIdx.map(i=>GEAR[i].name+(isEquipped(i)?" E":"")).concat(["モドル"]));
+        if(sel>ownedIdx.length){ again=true; }
+        else {
+          const gi=ownedIdx[sel-1];
+          const c=await showMenu(["ソウビ","トリケシ"]);
+          if(c===1){
+            const g=GEAR[gi];
+            if(g.weapon){ S.str += g.pow - S.keng; S.keng=g.pow; }
+            else { S.arm += g.pow - S.bohg; S.bohg=g.pow; }
+            drawStatus(); save();
+            await showText(g.name+"ヲ ソウビ シタ。");
+          } else again=true;
+        }
+      }
+    }
+  }
+  menuBusy=false;
+}
+/* ============ 移動（190-300） ============ */
+let busy=false;
+async function step(dx,dy){
+  if(busy||inputMode!=="field") return;
+  busy=true;
+  S.wa++;                                                     /* 230 */
+  const nx=S.x+dx, ny=S.y+dy;
+  const v=S.map[ny-1][nx-1];
+  if(v===6){ beep(1,0.05); }                                  /* 木にはばまれる */
+  else if(v>9){ await talk(nx,ny); }                          /* 建物：会話 */
+  else {
+    S.x=nx; S.y=ny;
+    if(S.x<S.mx*7-6){ S.mx--; }
+    if(S.x>S.mx*7){ S.mx++; }
+    if(S.y<S.my*7-6){ S.my--; }
+    if(S.y>S.my*7){ S.my++; }
+    save();
+  }
+  drawField();
+  busy=false;
+  if(S.wa>=S.wal){ await battleFlow(); }                      /* 220: エンカウント */
+}
+async function battleFlow(){
+  S.wal=Math.floor(Math.random()*5)+9;                        /* 220 */
+  const e=pickEnemy();
+  const won=await battle(e,false);
+  if(won===null){ /* 逃走 */ }
+  refresh();
+}
+function cint(x){ const f=Math.floor(x), d=x-f; if(d>0.5) return f+1; if(d<0.5) return f; return (f%2===0)?f:f+1; }
+function pickEnemy(){                                         /* 840（CINTは偶数丸め） */
+  let e=0;
+  do { e=cint(S.lv/2)+Math.floor(Math.random()*8)-4; } while(e<1||e>5);
+  return e;
+}
+/* ============ 戦闘（830-1050） ============ */
+async function battle(E,boss){
+  inputMode="battle";
+  const en=ENEMY[E];
+  let thp=en[1];
+  const tg=E/2*100;
+  S.wa=0;                                                     /* 870 */
+  battleEl.style.display="block";
+  function drawBattle(){
+    battleEl.innerHTML='<span class="lab">NAME</span> <b>'+en[0]+'</b>　HIT <b>'+Math.max(0,thp)+'</b>　STR <b>'+en[2]+'</b>　ARM <b>'+en[3]+'</b>　GOLD <b>'+tg+'</b>';
+  }
+  drawBattle();
+  beep(1,0.1);
+  await showText(en[0]+"ガ アラワレタ。");
+  inputMode="battle";
+  let result=null;
+  while(result===null){
+    const b=await showMenu(["BATTLE","RUN AWAY"]);
+    inputMode="battle";
+    let enemyTurn=false;
+    if(b===1){
+      await showText("キミノ コウゲキ。");
+      beep(3,0.09);
+      let f=S.str-en[3]+Math.floor(Math.random()*3)-1; if(f<1)f=1;
+      thp-=f; drawBattle();
+      await showText(f+"ポイントノ ダメージヲ アタエタ。");
+      inputMode="battle";
+      if(thp<=0){ result="win"; break; }
+      enemyTurn=true;
+    } else {
+      let f=Math.floor(Math.random()*3)+1;
+      if(E===6) f=4;
+      if(f===2){
+        await showText("スタコラ ニゲタ。");
+        result="run"; break;
+      }
+      if(f===4) await showText("ニゲラレルワケ ナイデショ。サイゴノ テキダモン。");
+      else await showText("ニゲラナカッタ。");
+      inputMode="battle";
+      enemyTurn=true;
+    }
+    if(enemyTurn){
+      await showText(en[0]+"ノ コウゲキ。");
+      beep(3,0.09);
+      let f=en[2]-S.arm+Math.floor(Math.random()*3)-1; if(f<1)f=1;
+      S.hp-=f; drawStatus();
+      await showText(f+"ポイントノ ダメージヲ ウケタ。");
+      inputMode="battle";
+      if(S.hp<=0){ result="lose"; break; }
+    }
+  }
+  battleEl.style.display="none";
+  inputMode="field";
+  if(result==="run"){ save(); return null; }
+  if(result==="lose"){ await death(); return false; }
+  /* 勝利（940-990） */
+  if(E===6){ save(); return true; }
+  await showText(en[0]+"ヲ ヤッツケタ。");
+  const ex=en[4];
+  S.ex+=ex; S.g+=tg; drawStatus();
+  await showText("ケイケンチ"+ex+"ポイント テニイレタ。");
+  if(S.lv<10 && S.ex>=EX1[S.lv+1]){
+    await showText("キミハ レベルアップシタ。");
+    S.lv++; S.hp=HITMAX[S.lv];
+    S.str+=STRG[S.lv]; S.arm+=ARMG[S.lv];
+    drawStatus();
+  }
+  save();
+  return true;
+}
+async function death(){                                       /* 1040-1050 */
+  battleEl.style.display="none";
+  await showText("キミハ シンデシマッタ。ザンネン、ムネン...。");
+  S.g=Math.floor(S.g/2);
+  S.hp=HITMAX[S.lv];
+  S.x=3; S.y=3; S.mx=1; S.my=1;
+  save(); refresh();
+}
+async function ending(){                                      /* 1060-1090 */
+  await showText("キミハ ミゴト オジョウサンヲ タスケタ。");
+  await showText("キミガ チョウナイカイチョウサンニ モテナサレタノハ イウマデモナイ。");
+  await showText(MSG[30]);
+  inputMode="ending";
+  document.getElementById("endingOv").style.display="flex";
+  clearSave();
+}
+/* ============ 入力 ============ */
+function pressDir(d){
+  if(inputMode==="msg"){ if(d==="D"){ skipMsg=true; actPressed(); } return; }
+  if(inputMode==="menu"){ if(d==="U") moveCursor(-1); else if(d==="D") moveCursor(1); return; }
+  if(inputMode==="lotto" && lottoResolve){ const r=lottoResolve; r(); return; }
+  if(inputMode!=="field") return;
+  if(d==="U") step(0,-1); else if(d==="D") step(0,1);
+  else if(d==="L") step(-1,0); else if(d==="R") step(1,0);
+}
+function bindHold(id,dir){   /* 長押しで連続移動（使いやすさ追加：原作は1回押し=1歩） */
+  const el=document.getElementById(id);
+  let t1=null,t2=null;
+  const stop=()=>{ if(t1)clearTimeout(t1); if(t2)clearInterval(t2); t1=t2=null; };
+  el.addEventListener("pointerdown",e=>{
+    e.preventDefault(); stop();
+    pressDir(dir);
+    t1=setTimeout(()=>{ t2=setInterval(()=>pressDir(dir),170); },380);
+  });
+  el.addEventListener("pointerup",stop);
+  el.addEventListener("pointercancel",stop);
+  el.addEventListener("pointerleave",stop);
+}
+bindHold("btnU","U");
+bindHold("btnD","D");
+bindHold("btnL","L");
+bindHold("btnR","R");
+document.getElementById("actBtn").addEventListener("pointerdown",e=>{
+  e.preventDefault();
+  if(inputMode==="lotto" && lottoResolve){ lottoResolve(); return; }
+  actPressed();
+});
+msgEl.addEventListener("click",()=>{
+  if(inputMode==="msg") actPressed();
+});
+document.getElementById("seBtn").addEventListener("click",function(){
+  seOn=!seOn;
+  this.textContent="SE: "+(seOn?"ON":"OFF");
+  try{ localStorage.setItem("ait_se", seOn?"1":"0"); }catch(e){}
+  if(seOn) beep(1,0.05);
+});
+/* バグ修正トグル（既定OFF＝原作どおり）：ONで、上書きバグで死んでいた電話のマス(26,23)を復活させる */
+let bugFix = (function(){ try{ return localStorage.getItem("ait_bugfix")==="1"; }catch(e){ return false; } })();
+function applyBugFix(){
+  if(!S) return;
+  const cur=S.map[22][25];
+  if(bugFix && cur===508) S.map[22][25]=517;
+  else if(!bugFix && cur===517) S.map[22][25]=508;
+}
+document.getElementById("bugBtn").addEventListener("click",function(){
+  bugFix=!bugFix;
+  this.textContent="バグ修正: "+(bugFix?"ON":"OFF");
+  try{ localStorage.setItem("ait_bugfix", bugFix?"1":"0"); }catch(e){}
+  applyBugFix(); save(); drawField();
+});
+document.getElementById("titleBtn").addEventListener("click",()=>{
+  save();
+  document.getElementById("titleOv").style.display="flex";
+  inputMode="title";
+  refreshTitleButtons();
+});
+document.addEventListener("keydown",e=>{
+  if(e.repeat) return;
+  const k=e.key;
+  if(k==="8"||k==="ArrowUp") pressDir("U");
+  else if(k==="2"||k==="ArrowDown") pressDir("D");
+  else if(k==="4"||k==="ArrowLeft") pressDir("L");
+  else if(k==="6"||k==="ArrowRight") pressDir("R");
+  else if(k===" "){ e.preventDefault();
+    if(inputMode==="lotto" && lottoResolve){ lottoResolve(); return; }
+    actPressed();
+  }
+});
+/* ============ タイトル ============ */
+function refreshTitleButtons(){
+  document.getElementById("contBtn").disabled = !loadSave();
+}
+document.getElementById("newBtn").addEventListener("click",()=>{
+  S=newState(); applyBugFix(); clearSave(); save();
+  startGame();
+});
+document.getElementById("contBtn").addEventListener("click",()=>{
+  const s=loadSave(); if(!s) return;
+  S=Object.assign(newState(), s);
+  applyBugFix();
+  startGame();
+});
+document.getElementById("endTitleBtn").addEventListener("click",()=>{
+  document.getElementById("endingOv").style.display="none";
+  document.getElementById("titleOv").style.display="flex";
+  inputMode="title";
+  refreshTitleButtons();
+});
+function startGame(){
+  document.getElementById("titleOv").style.display="none";
+  inputMode="field";
+  refresh();
+  msgEl.textContent="";
+}
+/* ============ 起動 ============ */
+initSprites();
+S=newState();
+applyBugFix();
+refresh();
+document.getElementById("seBtn").textContent="SE: "+(seOn?"ON":"OFF");
+document.getElementById("bugBtn").textContent="バグ修正: "+(bugFix?"ON":"OFF");
+refreshTitleButtons();
+inputMode="title";
+</script>
+</body>
+</html>
