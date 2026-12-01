@@ -17,6 +17,10 @@
   #battleInfo{ display:none; border:2px solid #ff5a5a; border-top:none; padding:6px 10px;
     font-size:15px; background:#180a0a; }
   #battleInfo b{ color:#ffb3b3; }
+  #monsterBox{ display:none; border:2px solid #ff5a5a; border-top:none; background:#100812; text-align:center; padding:10px 0 6px; }
+  #monsterBox canvas{ width:240px; height:200px; margin:0 auto; animation:monBob .9s ease-in-out infinite; }
+  @keyframes monBob{ 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(-4px); } }
+  #monsterName{ color:#ffb3b3; font-size:16px; letter-spacing:.25em; padding:4px 0 2px; }
   #fieldBox{ border:2px solid var(--line); border-top:none; line-height:0; background:#000; }
   canvas{ width:100%; height:auto; image-rendering:pixelated; display:block; }
   #msg{ border:2px solid var(--line); border-top:none; min-height:118px; padding:10px 12px;
@@ -58,6 +62,7 @@
 <div id="wrap">
   <div id="status"></div>
   <div id="battleInfo"></div>
+  <div id="monsterBox"><canvas id="monsterCanvas" width="240" height="200"></canvas><div id="monsterName"></div></div>
   <div id="fieldBox"><canvas id="field" width="630" height="252"></canvas></div>
   <div id="msg"></div>
   <div id="lotto"><div class="dig" data-i="0">0</div><div class="dig" data-i="1">0</div><div class="dig" data-i="2">0</div></div>
@@ -71,10 +76,11 @@
       <button id="actBtn">SPACE<br><span style="font-size:12px">けってい</span></button>
       <button class="subBtn" id="seBtn">SE: ON</button>
       <button class="subBtn" id="bugBtn">バグ修正: OFF</button>
+      <button class="subBtn" id="extBtn">拡張: OFF</button>
       <button class="subBtn" id="titleBtn">タイトルへ</button>
     </div>
   </div>
-  <div class="note">原作：清水夏樹「ADVENTURE IN TOWN」マイコンBASICマガジン1989年7月号（FM-7/77シリーズ用）／ 移動は 2・4・6・8（長押しで連続移動）、決定は SPACE（キーボード可）／ メニューの「ヤメル」、長い文の 2 での読み飛ばし、装備表示は操作しやすくするための追加です。「バグ修正」をONにすると、原作の上書きバグで使えなかった電話が使えるようになります（既定OFF＝原作どおり）</div>
+  <div class="note">原作：清水夏樹「ADVENTURE IN TOWN」マイコンBASICマガジン1989年7月号（FM-7/77シリーズ用）／ 移動は 2・4・6・8（長押しで連続移動）、決定は SPACE（キーボード可）／ メニューの「ヤメル」、長い文の 2 での読み飛ばし、装備表示は操作しやすくするための追加です。「バグ修正」をONにすると、原作の上書きバグで使えなかった電話が使えるようになります（既定OFF＝原作どおり）／「拡張」をONにすると、拡張用に新規作曲したBGM（フィールド／戦闘／ラスボスで別曲）と、敵モンスターのグラフィック表示が追加されます（原作にはない要素です）</div>
 </div>
 
 <div class="overlay" id="titleOv">
@@ -170,6 +176,140 @@ const ITEMNAME=[null,"カメラ","カイインショウ","アタリタカラク�
 const ENEMY=[null,
 ["モアイ",13,12,6,4],["ナベ",17,19,15,5],["スプーン",20,21,28,6],
 ["スライム",23,34,42,7],["アクニン",28,40,45,8],["ボス",27,56,58,0]];
+/* 拡張モード用：敵モンスターの絵（24×20ドット、拡張用に描き起こし。原作の戦闘は文字表示のみ） */
+const MON_PIX={
+1:[
+"........HHHHHHHH........",
+"......HHHHHHHHHHHH......",
+".....HHHHHHHHHHHHHH.....",
+"....HHHHHHHHHHHHHHHH....",
+"....HHKKKHHHHKKKHHH.....",
+"....HHHHHHHHHHHHHHH.....",
+"....HHHHHHDDDDHHHHH.....",
+"....HHHHHHDDDDHHHHH.....",
+"....HHHHHHDDDDHHHHH.....",
+"....HHHHHHHHHHHHHHH.....",
+"....HHHHHHDDDDHHHH......",
+"....HHHHHHHHHHHHHH......",
+".....HHHHHHHHHHHH.......",
+".....HHHHHDDHHHHH.......",
+".....HHHHHHHHHHHH.......",
+"....HHHHHHHHHHHHHH......",
+"....HHHHHHHHHHHHHH......",
+"....HHHHHHHHHHHHHH......",
+"...HHHHHHHHHHHHHHHH.....",
+"...KKKKKKKKKKKKKKKK....."],
+2:[
+".......WWWWWWWW.........",
+".....WWWWWWWWWWWW.......",
+"....KKKKKKKKKKKKKK......",
+"......NNNNNNNNNN........",
+".........KK.............",
+"....KKKKKKKKKKKKKK......",
+"...KDDDDDDDDDDDDDDK.....",
+"..KDDWWKDDDDDDKWWDDK....",
+"..KDDDDDDDDDDDDDDDDK....",
+"..KDDDWWWWWWWWDDDDK.....",
+"..KDDDDDDDDDDDDDDDK.....",
+"..KDDDDKDDDDDDKDDDK.....",
+"..KDDDDDDDDDDDDDDDK.....",
+"...KDDDDDDDDDDDDDK......",
+"....KKKKKKKKKKKKK.......",
+".....KKKKKKKKKKK........",
+"....KKKKKKKKKKKKKK......",
+"........................",
+"......W...W...W.........",
+"........................"],
+3:[
+".....WWWWWWWW...........",
+"...WWWWWWWWWWWW.........",
+"..WWKKWWWWWWKKWW........",
+"..WWWWWWWWWWWWWW........",
+"...WWWWWWWWWWWW.........",
+".....WWWWWWWW...........",
+"........HHH.............",
+"........HHH.............",
+"........HHH......KK.....",
+"........HHH.....KYYK....",
+"........HHH......KK.....",
+"........HHH.............",
+"........HHH.............",
+".......HHHHH............",
+"......HHHHHHH...........",
+"......HHH.HHH...........",
+"......HHH.HHH...........",
+".....HHHH.HHHH..........",
+"........................",
+"........................"],
+4:[
+"........................",
+".........CCCC...........",
+".......CCCCCCCC.........",
+".....CCCCCCCCCCCC.......",
+"....CCCCCCCCCCCCCC......",
+"...CCCCCCCCCCCCCCCC.....",
+"...CCWCCCCCCCCCCCCCC....",
+"..CCCWWCCCCCCCCCCCCC....",
+"..CCCCCCCCCCCCCCCCCC....",
+"..CCKKKCCCCCCKKKCCCC....",
+"..CCCCCCCCCCCCCCCCCC....",
+"..CCCCCKKCCCCKKCCCCC....",
+"..CCCCCCKKKKKCCCCCCC....",
+"...CCCCCCCCCCCCCCCC.....",
+"....CCCCCCCCCCCCCC......",
+"...CCCC.CCCCC.CCCC......",
+"..CCCC...CCC...CCCC.....",
+"........................",
+"........................",
+"........................"],
+5:[
+".......PPPPPPPP.........",
+".....PPPPPPPPPPPP.......",
+"....PPPPPPPPPPPPPP......",
+"....PPPSSSSSSSSPPP......",
+"....PPSSRRSSRRSSPP......",
+"....PPPSSSSSSSSPP.......",
+".....PPSSSKKSSPP........",
+"......PPPPPPPPPP........",
+".....PPPPPPPPPPPP.......",
+"....PPPPPPPPPPPPPP......",
+"....PPPPKPPPPKPPPP......",
+"....PPPPPPPPPPPPPP...KK.",
+"....PPPPPPPPPPPPPP..KRRK",
+"....PPPPPPPPPPPPPP...KK.",
+"....PPPPPPPPPPPPPP......",
+"....PPPPPPPPPPPPPP......",
+"...PPPPPPPPPPPPPPPP.....",
+"...PPPPPPPPPPPPPPPP.....",
+"...KKKKKKKKKKKKKKKK.....",
+"........................"],
+6:[
+"..YY..............YY....",
+"...YY............YY.....",
+"....KK..........KK......",
+"....RRRRRRRRRRRRRR......",
+"...RRRRRRRRRRRRRRRR.....",
+"..RRRWWKRRRRRRKWWRRR....",
+"..RRRRRRRRRRRRRRRRR.....",
+"..RRRRKKKKKKKKRRRRR.....",
+"..RRRRKWKKWKKWRRRR......",
+"...RRRRRRRRRRRRRR.......",
+"..KKRRRRRRRRRRRRKK......",
+".KPPKKKKKKKKKKKKPPK.....",
+".KPPPKKKKKKKKKKPPPK.....",
+"..KKPKKKKKKKKKKPKK......",
+"....KKKKKKKKKKKK........",
+"....RRRK....KRRR........",
+"....RRRK....KRRR........",
+"....RRRK....KRRR........",
+"...KKKKK....KKKKK.......",
+"........................"]
+};
+/* 拡張モード用BGM：拡張用に新規作曲したループ（MIDIノート番号、8分音符ステップ×32。原作にBGMはない） */
+const BGM_TRACKS={
+field:{bpm:116,mel:[72, 76, 79, 76, 74, 76, 72, 0, 69, 72, 76, 72, 67, 69, 64, 0, 65, 69, 72, 69, 67, 69, 64, 0, 62, 67, 71, 67, 72, 0, 0, 0],bass:[48, 0, 55, 0, 52, 0, 55, 0, 45, 0, 52, 0, 48, 0, 52, 0, 41, 0, 48, 0, 45, 0, 48, 0, 43, 0, 50, 0, 47, 0, 50, 0]},
+battle:{bpm:144,mel:[69, 0, 69, 72, 76, 0, 72, 0, 69, 0, 69, 72, 74, 0, 71, 0, 65, 0, 65, 69, 72, 0, 69, 0, 68, 71, 74, 71, 76, 0, 0, 0],bass:[45, 45, 45, 45, 45, 45, 45, 45, 45, 45, 45, 45, 45, 45, 45, 45, 41, 41, 41, 41, 41, 41, 41, 41, 40, 40, 40, 40, 40, 40, 40, 40]},
+boss:{bpm:104,mel:[62, 0, 0, 65, 0, 0, 62, 0, 61, 0, 0, 64, 0, 0, 61, 0, 62, 0, 0, 65, 0, 69, 0, 68, 65, 0, 64, 0, 62, 0, 0, 0],bass:[38, 0, 38, 0, 0, 0, 38, 0, 37, 0, 37, 0, 0, 0, 37, 0, 38, 0, 38, 0, 41, 0, 40, 0, 38, 0, 36, 0, 38, 0, 0, 0]}};
 const HITMAX=[0,13,14,15,16,18,20,24,25,28,30];       /* HIT(1..10) */
 const STRG=[0,0,2,8,5,6,7,4,3,3,2];                     /* STR増加分 LV2..10 */
 const ARMG=[0,0,6,7,3,6,5,9,4,1,1];                     /* ARM増加分 LV2..10 */
@@ -217,6 +357,27 @@ function initSprites(){
   SPR.SHOP=makeSprite(SPR_PIX.SHOP); SPR.TREE=makeSprite(SPR_PIX.TREE);
   SPR.ROAD=makePattern(HEXE,7); SPR.GRASS=makePattern(HEXF,4);
 }
+const MONPAL={".":null,"K":"#181818","H":"#9a9aa5","D":"#55555f","W":"#ffffff","R":"#ff2a2a","O":"#ff8800","Y":"#ffe14d","G":"#2aff5a","C":"#2ad4ff","B":"#2a4bff","P":"#c02aff","M":"#ff2ad4","S":"#ffcf9e","N":"#8a5a2a"};
+const MONSPR={};
+function makeMonster(rows){
+  const c=document.createElement("canvas"); c.width=24; c.height=20;
+  const g=c.getContext("2d");
+  g.fillStyle="#100812"; g.fillRect(0,0,24,20);
+  rows.forEach((row,y)=>{ [...row].forEach((ch,x)=>{ const col=MONPAL[ch]; if(col){ g.fillStyle=col; g.fillRect(x,y,1,1); } }); });
+  return c;
+}
+function initMonsters(){ for(let i=1;i<=6;i++) MONSPR[i]=makeMonster(MON_PIX[i]); }
+function showMonster(E){
+  const box=document.getElementById("monsterBox");
+  if(!extOn){ box.style.display="none"; return; }
+  if(!MONSPR[E]) initMonsters();
+  const mc=document.getElementById("monsterCanvas"), mg=mc.getContext("2d");
+  mg.fillStyle="#100812"; mg.fillRect(0,0,240,200);
+  mg.drawImage(MONSPR[E],0,0,240,200);
+  document.getElementById("monsterName").textContent=ENEMY[E][0];
+  box.style.display="block";
+}
+function hideMonster(){ document.getElementById("monsterBox").style.display="none"; }
 function tileSprite(v){
   if(v>=10){ const d=String(v).charAt(0); return d==="4"?SPR.SHOP:SPR.HOUSE; }
   switch(v){ case 4:return SPR.SHOP; case 5:return SPR.HOUSE; case 6:return SPR.TREE;
@@ -253,6 +414,52 @@ function beep(n,interval){
     }
   }catch(e){}
 }
+/* ============ 拡張モード（正人の追加要望：BGMと敵グラフィック。原作にはない要素） ============ */
+let extOn = (function(){ try{ return localStorage.getItem("ait_ext")==="1"; }catch(e){ return false; } })();
+let inGame=false, battleActive=false, battleBoss=false, currentEnemy=0;
+let curBgm=null, bgmTimer=null, bgmStep=0, bgmNext=0;
+function midiHz(m){ return 440*Math.pow(2,(m-69)/12); }
+function ensureAC(){
+  try{
+    if(!AC) AC=new (window.AudioContext||window.webkitAudioContext)();
+    if(AC.state==="suspended") AC.resume();
+    return AC;
+  }catch(e){ return null; }
+}
+function desiredBgm(){
+  if(!extOn||!seOn||!inGame) return null;
+  if(battleActive) return battleBoss ? "boss" : "battle";
+  return "field";
+}
+function playTone(freq,t,dur,type,vol){
+  const o=AC.createOscillator(), g=AC.createGain();
+  o.type=type; o.frequency.value=freq;
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t+dur+0.02);
+}
+function scheduleBgm(){
+  if(!curBgm||!AC) return;
+  const def=BGM_TRACKS[curBgm], stepDur=60/def.bpm/2;
+  while(bgmNext < AC.currentTime+0.15){
+    const i=bgmStep%def.mel.length;
+    if(def.mel[i]) playTone(midiHz(def.mel[i]),bgmNext,stepDur*0.92,"square",0.045);
+    if(def.bass[i]) playTone(midiHz(def.bass[i]),bgmNext,stepDur*0.92,"triangle",0.07);
+    bgmStep++; bgmNext+=stepDur;
+  }
+}
+function updateBgm(){
+  const want=desiredBgm();
+  if(want===curBgm) return;
+  if(bgmTimer){ clearInterval(bgmTimer); bgmTimer=null; }
+  curBgm=want;
+  if(!want) return;
+  if(!ensureAC()){ curBgm=null; return; }
+  bgmStep=0; bgmNext=AC.currentTime+0.05;
+  bgmTimer=setInterval(scheduleBgm,40);
+  scheduleBgm();
+}
+function unlockAudio(){ if(extOn&&inGame&&ensureAC()) updateBgm(); }
+document.addEventListener("pointerdown", unlockAudio);
 /* ============ 画面表示 ============ */
 const statusEl=document.getElementById("status");
 const msgEl=document.getElementById("msg");
@@ -574,6 +781,8 @@ function pickEnemy(){                                         /* 840（CINTは�
 /* ============ 戦闘（830-1050） ============ */
 async function battle(E,boss){
   inputMode="battle";
+  battleActive=true; battleBoss=(E===6)||!!boss; currentEnemy=E;
+  showMonster(E); updateBgm();
   const en=ENEMY[E];
   let thp=en[1];
   const tg=E/2*100;
@@ -623,6 +832,7 @@ async function battle(E,boss){
     }
   }
   battleEl.style.display="none";
+  battleActive=false; hideMonster(); updateBgm();
   inputMode="field";
   if(result==="run"){ save(); return null; }
   if(result==="lose"){ await death(); return false; }
@@ -653,6 +863,7 @@ async function ending(){                                      /* 1060-1090 */
   await showText("キミハ ミゴト オジョウサンヲ タスケタ。");
   await showText("キミガ チョウナイカイチョウサンニ モテナサレタノハ イウマデモナイ。");
   await showText(MSG[30]);
+  inGame=false; hideMonster(); updateBgm();
   inputMode="ending";
   document.getElementById("endingOv").style.display="flex";
   clearSave();
@@ -711,7 +922,17 @@ document.getElementById("bugBtn").addEventListener("click",function(){
   try{ localStorage.setItem("ait_bugfix", bugFix?"1":"0"); }catch(e){}
   applyBugFix(); save(); drawField();
 });
+document.getElementById("extBtn").addEventListener("click",function(){
+  extOn=!extOn;
+  this.textContent="拡張: "+(extOn?"ON":"OFF");
+  try{ localStorage.setItem("ait_ext", extOn?"1":"0"); }catch(e){}
+  if(extOn&&battleActive) showMonster(currentEnemy);
+  if(!extOn) hideMonster();
+  updateBgm();
+  if(extOn) beep(1,0.05);
+});
 document.getElementById("titleBtn").addEventListener("click",()=>{
+  inGame=false; battleActive=false; hideMonster(); updateBgm();
   save();
   document.getElementById("titleOv").style.display="flex";
   inputMode="title";
@@ -751,17 +972,20 @@ document.getElementById("endTitleBtn").addEventListener("click",()=>{
 });
 function startGame(){
   document.getElementById("titleOv").style.display="none";
+  inGame=true; updateBgm();
   inputMode="field";
   refresh();
   msgEl.textContent="";
 }
 /* ============ 起動 ============ */
 initSprites();
+initMonsters();
 S=newState();
 applyBugFix();
 refresh();
 document.getElementById("seBtn").textContent="SE: "+(seOn?"ON":"OFF");
 document.getElementById("bugBtn").textContent="バグ修正: "+(bugFix?"ON":"OFF");
+document.getElementById("extBtn").textContent="拡張: "+(extOn?"ON":"OFF");
 refreshTitleButtons();
 inputMode="title";
 </script>
